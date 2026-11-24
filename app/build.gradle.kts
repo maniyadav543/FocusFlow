@@ -93,4 +93,7 @@ dependencies {
 
     // Kotlin coroutines integration with Firebase Tasks
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2")
+
+    // WorkManager for background notifications and reminders
+    implementation("androidx.work:work-runtime-ktx:2.10.0")
 }

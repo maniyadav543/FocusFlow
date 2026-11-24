@@ -5,13 +5,11 @@ import androidx.room.PrimaryKey
 
 @Entity(tableName = "tasks")
 data class Task(
-
     @PrimaryKey(autoGenerate = true)
     val id: Int = 0,
 
     // Stores the task owner's ID
     val userId: String,
-
     val title: String,
     val description: String,
     val dueDate: String,

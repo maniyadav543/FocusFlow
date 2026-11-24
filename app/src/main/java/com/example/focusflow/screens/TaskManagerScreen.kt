@@ -12,11 +12,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.focusflow.data.Task
+import com.example.focusflow.notifications.ReminderScheduler
 import com.example.focusflow.viewmodel.TaskViewModel
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
+import java.util.TimeZone
 
-// colors
+// Colors
 private val NavyBlue = Color(0xFF142B52)
 private val RoyalBlue = Color(0xFF356AE6)
 private val LightBlue = Color(0xFFEEF3FF)
@@ -31,6 +37,71 @@ fun TaskManagerScreen(
 
     // Observe task list
     val tasks by taskViewModel.tasks.collectAsStateWithLifecycle()
+
+    // Application context
+    val context = LocalContext.current.applicationContext
+
+    // Store previous task IDs to detect deleted tasks
+    var previousTaskIds by remember {
+        mutableStateOf<Set<Int>?>(null)
+    }
+
+    // Schedule and cancel task deadline reminders
+    LaunchedEffect(tasks) {
+
+        val currentTaskIds = tasks.map { it.id }.toSet()
+
+        // Cancel reminders for deleted tasks
+        previousTaskIds?.minus(currentTaskIds)?.forEach { deletedId ->
+
+            ReminderScheduler.cancelReminder(
+                context,
+                "task_deadline_$deletedId"
+            )
+        }
+
+        // Schedule or cancel reminders for current tasks
+        tasks.forEach { task ->
+
+            val reminderName = "task_deadline_${task.id}"
+
+            if (task.isCompleted) {
+
+                // Completed tasks do not need reminders
+                ReminderScheduler.cancelReminder(
+                    context,
+                    reminderName
+                )
+
+            } else {
+
+                val delayMillis = getDeadlineReminderDelay(
+                    task.dueDate
+                )
+
+                if (delayMillis > 0L) {
+
+                    ReminderScheduler.scheduleReminder(
+                        context = context,
+                        uniqueName = reminderName,
+                        title = "Assignment Deadline Reminder",
+                        message = "Your task '${task.title}' is due today. Complete it on time!",
+                        delayMillis = delayMillis
+                    )
+
+                } else {
+
+                    // Cancel reminder if deadline is invalid or has passed
+                    ReminderScheduler.cancelReminder(
+                        context,
+                        reminderName
+                    )
+                }
+            }
+        }
+
+        previousTaskIds = currentTaskIds
+    }
 
     // Dialog states
     var showDialog by remember { mutableStateOf(false) }
@@ -48,14 +119,16 @@ fun TaskManagerScreen(
         Text(
             text = "Task Manager",
             style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.ExtraBold, color = NavyBlue
+            fontWeight = FontWeight.ExtraBold,
+            color = NavyBlue
         )
 
         Spacer(modifier = Modifier.height(6.dp))
 
         Text(
             text = "Organise your assignments and study tasks.",
-            style = MaterialTheme.typography.bodyMedium, color = TextGray
+            style = MaterialTheme.typography.bodyMedium,
+            color = TextGray
         )
 
         Spacer(modifier = Modifier.height(22.dp))
@@ -78,8 +151,10 @@ fun TaskManagerScreen(
             )
         ) {
             Text(
-                text = "+  Add New Task", fontWeight = FontWeight.Bold,
-                style = MaterialTheme.typography.titleMedium, color = Color.White
+                text = "+  Add New Task",
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleMedium,
+                color = Color.White
             )
         }
 
@@ -94,7 +169,8 @@ fun TaskManagerScreen(
             Text(
                 text = "My Tasks",
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold, color = NavyBlue
+                fontWeight = FontWeight.Bold,
+                color = NavyBlue
             )
 
             // Task count
@@ -108,7 +184,8 @@ fun TaskManagerScreen(
                         horizontal = 12.dp,
                         vertical = 6.dp
                     ),
-                    color = RoyalBlue, fontWeight = FontWeight.SemiBold,
+                    color = RoyalBlue,
+                    fontWeight = FontWeight.SemiBold,
                     style = MaterialTheme.typography.labelMedium
                 )
             }
@@ -130,15 +207,18 @@ fun TaskManagerScreen(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = "No Tasks Yet", style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold, color = NavyBlue
+                        text = "No Tasks Yet",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = NavyBlue
                     )
 
                     Spacer(modifier = Modifier.height(8.dp))
 
                     Text(
                         text = "Add your first task to get started!",
-                        style = MaterialTheme.typography.bodyMedium, color = TextGray
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = TextGray
                     )
                 }
             }
@@ -226,10 +306,81 @@ fun TaskManagerScreen(
                         )
                     )
                 }
+
                 showDialog = false
                 editingTask = null
             }
         )
+    }
+}
+
+
+
+// Testing configuration
+private const val TESTING_MODE = true
+
+// Calculate reminder delay
+private fun getDeadlineReminderDelay(
+    dueDate: String
+): Long {
+    return try {
+        // Configure date formatter
+        val formatter = SimpleDateFormat(
+            "yyyy-MM-dd",
+            Locale.US
+        ).apply {
+            isLenient = false
+            timeZone = TimeZone.getDefault()
+        }
+
+        val parsedDate = formatter.parse(dueDate)
+            ?: return -1L
+
+        // Get current time
+        val now = Calendar.getInstance()
+
+        // Set reminder time
+        val deadlineCalendar = Calendar.getInstance().apply {
+            time = parsedDate
+            set(Calendar.HOUR_OF_DAY, 9)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+
+        // Compare calendar dates
+        val todayCalendar = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+
+        // Normalize deadline date
+        val dueDateCalendar = Calendar.getInstance().apply {
+            time = parsedDate
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+
+        // Skip past deadlines
+        if (dueDateCalendar.before(todayCalendar)) {
+            return -1L
+        }
+        if (TESTING_MODE) {
+            return 60_000L
+        }
+
+        // Calculate remaining delay
+        val delayMillis =
+            deadlineCalendar.timeInMillis - now.timeInMillis
+
+        // Validate calculated delay
+        if (delayMillis > 0L) delayMillis else -1L
+    } catch (exception: Exception) {
+        -1L
     }
 }
 
@@ -285,14 +436,24 @@ fun TaskItem(
                     modifier = Modifier.weight(1f)
                 ) {
                     Text(
-                        text = task.title, style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold, color = if (task.isCompleted) TextGray else NavyBlue
+                        text = task.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = if (task.isCompleted) {
+                            TextGray
+                        } else {
+                            NavyBlue
+                        }
                     )
 
                     Spacer(modifier = Modifier.height(3.dp))
 
                     Text(
-                        text = if (task.isCompleted) "Completed" else "Pending",
+                        text = if (task.isCompleted) {
+                            "Completed"
+                        } else {
+                            "Pending"
+                        },
                         style = MaterialTheme.typography.labelMedium,
                         color = if (task.isCompleted) {
                             Color(0xFF269B70)
@@ -310,8 +471,12 @@ fun TaskItem(
                 ) {
                     Text(
                         text = task.priority,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        color = priorityColor, style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.padding(
+                            horizontal = 10.dp,
+                            vertical = 6.dp
+                        ),
+                        color = priorityColor,
+                        style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -327,7 +492,8 @@ fun TaskItem(
 
             // Task details
             Text(
-                text = task.description, style = MaterialTheme.typography.bodyMedium,
+                text = task.description,
+                style = MaterialTheme.typography.bodyMedium,
                 color = TextGray
             )
 
@@ -335,8 +501,10 @@ fun TaskItem(
 
             // Task deadline
             Text(
-                text = "Deadline: ${task.dueDate}", style = MaterialTheme.typography.bodySmall,
-                color = TextGray, fontWeight = FontWeight.Medium
+                text = "Deadline: ${task.dueDate}",
+                style = MaterialTheme.typography.bodySmall,
+                color = TextGray,
+                fontWeight = FontWeight.Medium
             )
 
             Spacer(modifier = Modifier.height(10.dp))
@@ -351,7 +519,9 @@ fun TaskItem(
                     onClick = onEdit
                 ) {
                     Text(
-                        text = "Edit", color = RoyalBlue, fontWeight = FontWeight.SemiBold
+                        text = "Edit",
+                        color = RoyalBlue,
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
 
@@ -359,7 +529,9 @@ fun TaskItem(
                     onClick = onDelete
                 ) {
                     Text(
-                        text = "Delete", color = Color(0xFFDC4545), fontWeight = FontWeight.SemiBold
+                        text = "Delete",
+                        color = Color(0xFFDC4545),
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
             }
@@ -411,7 +583,9 @@ fun TaskFormDialog(
                 } else {
                     "Edit Task"
                 },
-                style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = NavyBlue
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = NavyBlue
             )
         },
 
@@ -475,8 +649,10 @@ fun TaskFormDialog(
 
                 // Priority label
                 Text(
-                    text = "Select Priority", style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold, color = NavyBlue
+                    text = "Select Priority",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = NavyBlue
                 )
 
                 // Priority options
@@ -484,7 +660,6 @@ fun TaskFormDialog(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     listOf("High", "Medium", "Low").forEach { priorityOption ->
-
                         FilterChip(
                             selected = priority == priorityOption,
                             onClick = {
@@ -505,7 +680,9 @@ fun TaskFormDialog(
                 // Validation error
                 if (errorMessage.isNotEmpty()) {
                     Text(
-                        text = errorMessage, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall
+                        text = errorMessage,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall
                     )
                 }
             }
@@ -517,21 +694,20 @@ fun TaskFormDialog(
                 onClick = {
                     when {
                         title.isBlank() -> {
-                            errorMessage = "Please enter a task title."
+                            errorMessage =
+                                "Please enter a task title."
                         }
 
-                        !dueDate.matches(
-                            Regex("\\d{4}-\\d{2}-\\d{2}")
-                        ) -> {
+                        getDeadlineReminderDelay(dueDate) <= 0L -> {
                             errorMessage =
-                                "Enter the deadline as YYYY-MM-DD."
+                                "Enter a valid future deadline in YYYY-MM-DD format."
                         }
 
                         else -> {
                             onSave(
                                 title.trim(),
                                 description.trim(),
-                                dueDate,
+                                dueDate.trim(),
                                 priority
                             )
                         }
@@ -543,7 +719,9 @@ fun TaskFormDialog(
                 )
             ) {
                 Text(
-                    text = "Save", fontWeight = FontWeight.Bold, color = Color.White
+                    text = "Save",
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
                 )
             }
         },
@@ -554,7 +732,8 @@ fun TaskFormDialog(
                 onClick = onDismiss
             ) {
                 Text(
-                    text = "Cancel", color = TextGray
+                    text = "Cancel",
+                    color = TextGray
                 )
             }
         }

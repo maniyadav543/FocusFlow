@@ -7,7 +7,7 @@ import androidx.room.RoomDatabase
 
 // Database configuration
 @Database(
-    entities = [Task::class],
+    entities = [Task::class,StudySession::class],
     version = 1,
     exportSchema = false
 )
@@ -15,6 +15,9 @@ abstract class TaskDatabase : RoomDatabase() {
 
     // Provides task DAO
     abstract fun taskDao(): TaskDao
+
+    // Provides study Session DAO
+    abstract fun studySessionDao(): StudySessionDao
 
     companion object {
 

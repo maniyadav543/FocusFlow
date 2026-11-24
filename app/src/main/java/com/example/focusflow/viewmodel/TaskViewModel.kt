@@ -64,7 +64,6 @@ class TaskViewModel(
     // Deletes a task
     fun deleteTask(task: Task) {
         if (task.userId != userId || userId.isBlank()) return
-
         viewModelScope.launch {
             repository.deleteTask(task.id, userId)
         }
@@ -84,7 +83,6 @@ class TaskViewModelFactory(
         if (modelClass.isAssignableFrom(TaskViewModel::class.java)) {
             return TaskViewModel(repository, userId) as T
         }
-
         throw IllegalArgumentException("Unknown ViewModel class")
     }
 }

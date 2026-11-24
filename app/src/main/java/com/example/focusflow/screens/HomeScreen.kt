@@ -19,9 +19,11 @@ import com.example.focusflow.viewmodel.AuthViewModel
 fun HomeScreen(
     authViewModel: AuthViewModel,
     onOpenTasks: () -> Unit,
+    onFocusSessionClick: () -> Unit,
     onLogout: () -> Unit
 ) {
 
+    // colors
     val navyBlue = Color(0xFF142B52)
     val royalBlue = Color(0xFF356AE6)
     val lightBlue = Color(0xFFF1F5FF)
@@ -82,8 +84,7 @@ fun HomeScreen(
 
         // Dashboard card
         Card(
-            modifier = Modifier
-                .fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(20.dp),
             colors = CardDefaults.cardColors(
                 containerColor = Color.White
@@ -99,6 +100,7 @@ fun HomeScreen(
                 horizontalAlignment = Alignment.Start
             ) {
 
+                // Card heading
                 Text(
                     text = "Your Productivity Starts Here",
                     style = MaterialTheme.typography.titleLarge,
@@ -108,6 +110,7 @@ fun HomeScreen(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
+                // Card description
                 Text(
                     text = "Organise your tasks, stay focused, and achieve your daily goals.",
                     style = MaterialTheme.typography.bodyMedium,
@@ -138,6 +141,30 @@ fun HomeScreen(
                         color = Color.White
                     )
                 }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // Focus session navigation
+                Button(
+                    onClick = onFocusSessionClick,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = navyBlue
+                    ),
+                    elevation = ButtonDefaults.buttonElevation(
+                        defaultElevation = 1.dp
+                    )
+                ) {
+                    Text(
+                        text = "Start Focus Session",
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = Color.White
+                    )
+                }
             }
         }
 
@@ -163,5 +190,6 @@ fun HomeScreen(
                 style = MaterialTheme.typography.titleSmall
             )
         }
+        Spacer(modifier = Modifier.height(30.dp))
     }
 }
