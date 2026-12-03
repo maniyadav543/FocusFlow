@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.focusflow.viewmodel.AuthViewModel
 
@@ -23,20 +24,37 @@ fun LoginScreen(
     onRegisterClick: () -> Unit,
     authViewModel: AuthViewModel = viewModel()
 ) {
+    val loading by authViewModel.loading.collectAsState()
+    val errorMessage by authViewModel.errorMessage.collectAsState()
 
-    // colors
+    LoginScreenContent(
+        loading = loading,
+        errorMessage = errorMessage,
+        onLogin = { email, password ->
+            authViewModel.login(
+                email = email,
+                password = password,
+                onSuccess = onLoginSuccess
+            )
+        },
+        onRegisterClick = onRegisterClick
+    )
+}
+
+@Composable
+private fun LoginScreenContent(
+    loading: Boolean,
+    errorMessage: String?,
+    onLogin: (String, String) -> Unit,
+    onRegisterClick: () -> Unit
+) {
     val navyBlue = Color(0xFF071B49)
     val royalBlue = Color(0xFF1769E8)
     val purple = Color(0xFF7625D8)
     val secondaryText = Color(0xFF64748B)
 
-    // Input states
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
-
-    // Authentication states
-    val loading by authViewModel.loading.collectAsState()
-    val errorMessage by authViewModel.errorMessage.collectAsState()
 
     Box(
         modifier = Modifier
@@ -52,7 +70,6 @@ fun LoginScreen(
             ),
         contentAlignment = Alignment.Center
     ) {
-
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -65,8 +82,6 @@ fun LoginScreen(
             horizontalAlignment = Alignment.Start,
             verticalArrangement = Arrangement.Center
         ) {
-
-            // Welcome heading
             Text(
                 text = "Welcome Back!",
                 style = MaterialTheme.typography.headlineMedium,
@@ -76,7 +91,6 @@ fun LoginScreen(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // Supporting text
             Text(
                 text = "Sign in to continue your learning journey.",
                 style = MaterialTheme.typography.bodyMedium,
@@ -85,7 +99,6 @@ fun LoginScreen(
 
             Spacer(modifier = Modifier.height(32.dp))
 
-            // Email label
             Text(
                 text = "Email Address",
                 style = MaterialTheme.typography.labelLarge,
@@ -95,7 +108,6 @@ fun LoginScreen(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // Email field
             OutlinedTextField(
                 value = email,
                 onValueChange = { email = it },
@@ -121,10 +133,8 @@ fun LoginScreen(
                 )
             )
 
-            // spacing
             Spacer(modifier = Modifier.height(22.dp))
 
-            // Password label
             Text(
                 text = "Password",
                 style = MaterialTheme.typography.labelLarge,
@@ -134,7 +144,6 @@ fun LoginScreen(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // Password field
             OutlinedTextField(
                 value = password,
                 onValueChange = { password = it },
@@ -163,9 +172,7 @@ fun LoginScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Authentication error
             errorMessage?.let {
-
                 Text(
                     text = it,
                     color = MaterialTheme.colorScheme.error,
@@ -176,14 +183,9 @@ fun LoginScreen(
                 Spacer(modifier = Modifier.height(12.dp))
             }
 
-            // Sign In button
             Button(
                 onClick = {
-                    authViewModel.login(
-                        email = email,
-                        password = password,
-                        onSuccess = onLoginSuccess
-                    )
+                    onLogin(email, password)
                 },
                 enabled = !loading,
                 shape = RoundedCornerShape(12.dp),
@@ -200,17 +202,13 @@ fun LoginScreen(
                     .fillMaxWidth()
                     .height(50.dp)
             ) {
-
                 if (loading) {
-
                     CircularProgressIndicator(
                         modifier = Modifier.size(21.dp),
                         color = Color.White,
                         strokeWidth = 2.dp
                     )
-
                 } else {
-
                     Text(
                         text = "Sign In",
                         fontWeight = FontWeight.Bold,
@@ -221,13 +219,11 @@ fun LoginScreen(
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            // Registration section
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-
                 Text(
                     text = "New to FocusFlow?",
                     style = MaterialTheme.typography.bodyMedium,
@@ -236,11 +232,8 @@ fun LoginScreen(
 
                 TextButton(
                     onClick = onRegisterClick,
-                    contentPadding = PaddingValues(
-                        horizontal = 6.dp
-                    )
+                    contentPadding = PaddingValues(horizontal = 6.dp)
                 ) {
-
                     Text(
                         text = "Create Account",
                         fontWeight = FontWeight.Bold,
@@ -249,5 +242,22 @@ fun LoginScreen(
                 }
             }
         }
+    }
+}
+
+@Preview(
+    showBackground = true,
+    showSystemUi = true,
+    name = "Login Screen Preview"
+)
+@Composable
+fun LoginScreenPreview() {
+    MaterialTheme {
+        LoginScreenContent(
+            loading = false,
+            errorMessage = null,
+            onLogin = { _, _ -> },
+            onRegisterClick = {}
+        )
     }
 }

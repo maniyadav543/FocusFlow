@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.focusflow.viewmodel.AuthViewModel
 
@@ -24,22 +25,47 @@ fun RegisterScreen(
     authViewModel: AuthViewModel = viewModel()
 ) {
 
+    val loading by authViewModel.loading.collectAsState()
+    val errorMessage by authViewModel.errorMessage.collectAsState()
+
+    RegisterScreenContent(
+        loading = loading,
+        errorMessage = errorMessage,
+        onRegister = { email, password ->
+            authViewModel.register(
+                email = email,
+                password = password,
+                onSuccess = onRegistrationSuccess
+            )
+        },
+        onLoginClick = onLoginClick
+    )
+}
+
+@Composable
+private fun RegisterScreenContent(
+    loading: Boolean,
+    errorMessage: String?,
+    onRegister: (String, String) -> Unit,
+    onLoginClick: () -> Unit
+) {
+
     // App colours
     val navyBlue = Color(0xFF071B49)
     val royalBlue = Color(0xFF1769E8)
     val purple = Color(0xFF7625D8)
     val secondaryText = Color(0xFF64748B)
 
-    // Store the entered details
+    // Input states
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
 
-    // Get authentication status
-    val loading by authViewModel.loading.collectAsState()
-    val errorMessage by authViewModel.errorMessage.collectAsState()
+    // Password validation
+    val passwordsMatch = password == confirmPassword
+    val showPasswordError = confirmPassword.isNotEmpty() && !passwordsMatch
 
-    // gradient background
+    // Gradient background
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -79,7 +105,7 @@ fun RegisterScreen(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // welcome message
+            // Welcome message
             Text(
                 text = "Start your learning journey with FocusFlow.",
                 style = MaterialTheme.typography.bodyMedium,
@@ -98,7 +124,7 @@ fun RegisterScreen(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // Enter email address
+            // Email field
             OutlinedTextField(
                 value = email,
                 onValueChange = { email = it },
@@ -136,7 +162,7 @@ fun RegisterScreen(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // Enter password
+            // Password field
             OutlinedTextField(
                 value = password,
                 onValueChange = { password = it },
@@ -175,7 +201,7 @@ fun RegisterScreen(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // Re-enter password
+            // Confirm password field
             OutlinedTextField(
                 value = confirmPassword,
                 onValueChange = { confirmPassword = it },
@@ -191,6 +217,7 @@ fun RegisterScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(56.dp),
+                isError = showPasswordError,
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = purple,
                     unfocusedBorderColor = Color(0xFFD5DEED),
@@ -202,9 +229,20 @@ fun RegisterScreen(
                 )
             )
 
+            // Password mismatch message
+            if (showPasswordError) {
+                Spacer(modifier = Modifier.height(6.dp))
+
+                Text(
+                    text = "Passwords do not match",
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+
             Spacer(modifier = Modifier.height(16.dp))
 
-            // authentication errors
+            // Authentication error
             errorMessage?.let {
 
                 Text(
@@ -217,23 +255,15 @@ fun RegisterScreen(
                 Spacer(modifier = Modifier.height(12.dp))
             }
 
-            // Create new account
+            // Create account button
             Button(
                 onClick = {
-
-                    // Check both passwords match
-                    if (password != confirmPassword) {
-                        return@Button
+                    if (passwordsMatch) {
+                        onRegister(email, password)
                     }
-
-                    // Send registration details
-                    authViewModel.register(
-                        email = email,
-                        password = password,
-                        onSuccess = onRegistrationSuccess
-                    )
                 },
-                enabled = !loading,
+                enabled = !loading && passwordsMatch &&
+                        email.isNotBlank() && password.isNotBlank(),
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = royalBlue,
@@ -249,7 +279,6 @@ fun RegisterScreen(
                     .height(50.dp)
             ) {
 
-                // circular loading
                 if (loading) {
 
                     CircularProgressIndicator(
@@ -277,21 +306,19 @@ fun RegisterScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
 
-                // Existing account message
                 Text(
                     text = "Already have an account?",
                     style = MaterialTheme.typography.bodyMedium,
                     color = secondaryText
                 )
 
-                // Navigate to login screen
                 TextButton(
                     onClick = onLoginClick,
                     contentPadding = PaddingValues(
                         horizontal = 6.dp
                     )
                 ) {
-                    // Login button text
+
                     Text(
                         text = "Login",
                         fontWeight = FontWeight.Bold,
@@ -300,5 +327,25 @@ fun RegisterScreen(
                 }
             }
         }
+    }
+}
+
+// Android Studio Preview
+@Preview(
+    showBackground = true,
+    showSystemUi = true,
+    name = "Register Screen Preview"
+)
+@Composable
+fun RegisterScreenPreview() {
+
+    MaterialTheme {
+
+        RegisterScreenContent(
+            loading = false,
+            errorMessage = null,
+            onRegister = { _, _ -> },
+            onLoginClick = {}
+        )
     }
 }

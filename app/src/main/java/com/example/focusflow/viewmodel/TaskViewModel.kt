@@ -5,31 +5,43 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.focusflow.data.Task
 import com.example.focusflow.repository.TaskRepository
-import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+// Task management
 class TaskViewModel(
     private val repository: TaskRepository,
     private val userId: String
 ) : ViewModel() {
 
-    // Displays tasks belonging to the current user
+    // Current user tasks
     val tasks: StateFlow<List<Task>> =
-        repository.getTasks(userId).stateIn(
-            viewModelScope,
-            SharingStarted.WhileSubscribed(5000),
-            emptyList()
-        )
+        if (userId.isBlank()) {
+            emptyFlow<List<Task>>().stateIn(
+                viewModelScope,
+                SharingStarted.WhileSubscribed(5000),
+                emptyList()
+            )
+        } else {
+            repository.getTasks(userId).stateIn(
+                viewModelScope,
+                SharingStarted.WhileSubscribed(5000),
+                emptyList()
+            )
+        }
 
-    // Creates a new task
+    // Add new task
     fun addTask(
         title: String,
         description: String,
         dueDate: String,
         priority: String
     ) {
-        if (userId.isBlank()) return
 
+        if (userId.isBlank() || title.isBlank()) return
         viewModelScope.launch {
             repository.addTask(
                 Task(
@@ -37,31 +49,43 @@ class TaskViewModel(
                     title = title.trim(),
                     description = description.trim(),
                     dueDate = dueDate,
-                    priority = priority
+                    priority = priority,
+                    isCompleted = false,
+                    completedAt = null
                 )
             )
         }
     }
 
-    // Updates an existing task
+    // Update task
     fun updateTask(task: Task) {
-        if (task.userId != userId || userId.isBlank()) return
 
+        if (task.userId != userId || userId.isBlank()) return
         viewModelScope.launch {
             repository.updateTask(task)
         }
     }
 
-    // Marks a task as completed or incomplete
+    // Toggle completion
     fun toggleComplete(task: Task) {
-        if (task.userId != userId) return
 
-        updateTask(
-            task.copy(isCompleted = !task.isCompleted)
+        if (task.userId != userId || userId.isBlank()) return
+
+        val newCompletionStatus = !task.isCompleted
+        val updatedTask = task.copy(
+            isCompleted = newCompletionStatus,
+            completedAt = if (newCompletionStatus) {
+                System.currentTimeMillis()
+            } else {
+                null
+            }
         )
+        viewModelScope.launch {
+            repository.updateTask(updatedTask)
+        }
     }
 
-    // Deletes a task
+    // Delete task
     fun deleteTask(task: Task) {
         if (task.userId != userId || userId.isBlank()) return
         viewModelScope.launch {
@@ -70,7 +94,7 @@ class TaskViewModel(
     }
 }
 
-// Creates the ViewModel with its repository and user ID
+// ViewModel factory
 class TaskViewModelFactory(
     private val repository: TaskRepository,
     private val userId: String
@@ -81,7 +105,11 @@ class TaskViewModelFactory(
         modelClass: Class<T>
     ): T {
         if (modelClass.isAssignableFrom(TaskViewModel::class.java)) {
-            return TaskViewModel(repository, userId) as T
+
+            return TaskViewModel(
+                repository = repository,
+                userId = userId
+            ) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class")
     }

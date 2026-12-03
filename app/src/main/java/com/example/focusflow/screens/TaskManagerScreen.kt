@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.focusflow.data.Task
 import com.example.focusflow.notifications.ReminderScheduler
@@ -29,6 +30,7 @@ private val LightBlue = Color(0xFFEEF3FF)
 private val TextGray = Color(0xFF64748B)
 private val BackgroundColor = Color(0xFFF6F8FC)
 
+// Main Task Manager Screen
 @Composable
 fun TaskManagerScreen(
     taskViewModel: TaskViewModel,
@@ -41,17 +43,17 @@ fun TaskManagerScreen(
     // Application context
     val context = LocalContext.current.applicationContext
 
-    // Store previous task IDs to detect deleted tasks
+    // Previous task IDs
     var previousTaskIds by remember {
         mutableStateOf<Set<Int>?>(null)
     }
 
-    // Schedule and cancel task deadline reminders
+    // Schedule and cancel reminders
     LaunchedEffect(tasks) {
 
         val currentTaskIds = tasks.map { it.id }.toSet()
 
-        // Cancel reminders for deleted tasks
+        // Cancel deleted task reminders
         previousTaskIds?.minus(currentTaskIds)?.forEach { deletedId ->
 
             ReminderScheduler.cancelReminder(
@@ -60,14 +62,13 @@ fun TaskManagerScreen(
             )
         }
 
-        // Schedule or cancel reminders for current tasks
+        // Schedule reminders
         tasks.forEach { task ->
 
             val reminderName = "task_deadline_${task.id}"
 
             if (task.isCompleted) {
 
-                // Completed tasks do not need reminders
                 ReminderScheduler.cancelReminder(
                     context,
                     reminderName
@@ -91,7 +92,6 @@ fun TaskManagerScreen(
 
                 } else {
 
-                    // Cancel reminder if deadline is invalid or has passed
                     ReminderScheduler.cancelReminder(
                         context,
                         reminderName
@@ -103,6 +103,41 @@ fun TaskManagerScreen(
         previousTaskIds = currentTaskIds
     }
 
+    // Display UI
+    TaskManagerScreenContent(
+        tasks = tasks,
+        onBack = onBack,
+        onAddTask = { title, description, dueDate, priority ->
+            taskViewModel.addTask(
+                title,
+                description,
+                dueDate,
+                priority
+            )
+        },
+        onUpdateTask = { task ->
+            taskViewModel.updateTask(task)
+        },
+        onCompleteTask = { task ->
+            taskViewModel.toggleComplete(task)
+        },
+        onDeleteTask = { task ->
+            taskViewModel.deleteTask(task)
+        }
+    )
+}
+
+// Separate UI composable for Preview
+@Composable
+private fun TaskManagerScreenContent(
+    tasks: List<Task>,
+    onBack: () -> Unit,
+    onAddTask: (String, String, String, String) -> Unit,
+    onUpdateTask: (Task) -> Unit,
+    onCompleteTask: (Task) -> Unit,
+    onDeleteTask: (Task) -> Unit
+) {
+
     // Dialog states
     var showDialog by remember { mutableStateOf(false) }
     var editingTask by remember { mutableStateOf<Task?>(null) }
@@ -112,7 +147,10 @@ fun TaskManagerScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(BackgroundColor)
-            .padding(horizontal = 20.dp, vertical = 44.dp)
+            .padding(
+                horizontal = 20.dp,
+                vertical = 44.dp
+            )
     ) {
 
         // Screen heading
@@ -166,6 +204,7 @@ fun TaskManagerScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
+
             Text(
                 text = "My Tasks",
                 style = MaterialTheme.typography.titleLarge,
@@ -196,16 +235,17 @@ fun TaskManagerScreen(
         // Task list
         if (tasks.isEmpty()) {
 
-            // Empty task message
             Box(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
                 contentAlignment = Alignment.Center
             ) {
+
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
+
                     Text(
                         text = "No Tasks Yet",
                         style = MaterialTheme.typography.titleLarge,
@@ -225,11 +265,11 @@ fun TaskManagerScreen(
 
         } else {
 
-            // Display tasks
             LazyColumn(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+
                 items(
                     items = tasks,
                     key = { it.id }
@@ -238,14 +278,14 @@ fun TaskManagerScreen(
                     TaskItem(
                         task = task,
                         onComplete = {
-                            taskViewModel.toggleComplete(task)
+                            onCompleteTask(task)
                         },
                         onEdit = {
                             editingTask = task
                             showDialog = true
                         },
                         onDelete = {
-                            taskViewModel.deleteTask(task)
+                            onDeleteTask(task)
                         }
                     )
                 }
@@ -283,12 +323,11 @@ fun TaskManagerScreen(
                 editingTask = null
             },
 
-            // Save task changes
             onSave = { title, description, dueDate, priority ->
 
                 if (editingTask == null) {
 
-                    taskViewModel.addTask(
+                    onAddTask(
                         title,
                         description,
                         dueDate,
@@ -297,7 +336,7 @@ fun TaskManagerScreen(
 
                 } else {
 
-                    taskViewModel.updateTask(
+                    onUpdateTask(
                         editingTask!!.copy(
                             title = title,
                             description = description,
@@ -314,8 +353,6 @@ fun TaskManagerScreen(
     }
 }
 
-
-
 // Testing configuration
 private const val TESTING_MODE = true
 
@@ -323,8 +360,9 @@ private const val TESTING_MODE = true
 private fun getDeadlineReminderDelay(
     dueDate: String
 ): Long {
+
     return try {
-        // Configure date formatter
+
         val formatter = SimpleDateFormat(
             "yyyy-MM-dd",
             Locale.US
@@ -336,10 +374,8 @@ private fun getDeadlineReminderDelay(
         val parsedDate = formatter.parse(dueDate)
             ?: return -1L
 
-        // Get current time
         val now = Calendar.getInstance()
 
-        // Set reminder time
         val deadlineCalendar = Calendar.getInstance().apply {
             time = parsedDate
             set(Calendar.HOUR_OF_DAY, 9)
@@ -348,7 +384,6 @@ private fun getDeadlineReminderDelay(
             set(Calendar.MILLISECOND, 0)
         }
 
-        // Compare calendar dates
         val todayCalendar = Calendar.getInstance().apply {
             set(Calendar.HOUR_OF_DAY, 0)
             set(Calendar.MINUTE, 0)
@@ -356,7 +391,6 @@ private fun getDeadlineReminderDelay(
             set(Calendar.MILLISECOND, 0)
         }
 
-        // Normalize deadline date
         val dueDateCalendar = Calendar.getInstance().apply {
             time = parsedDate
             set(Calendar.HOUR_OF_DAY, 0)
@@ -365,20 +399,19 @@ private fun getDeadlineReminderDelay(
             set(Calendar.MILLISECOND, 0)
         }
 
-        // Skip past deadlines
         if (dueDateCalendar.before(todayCalendar)) {
             return -1L
         }
+
         if (TESTING_MODE) {
             return 60_000L
         }
 
-        // Calculate remaining delay
         val delayMillis =
             deadlineCalendar.timeInMillis - now.timeInMillis
 
-        // Validate calculated delay
         if (delayMillis > 0L) delayMillis else -1L
+
     } catch (exception: Exception) {
         -1L
     }
@@ -393,7 +426,6 @@ fun TaskItem(
     onDelete: () -> Unit
 ) {
 
-    // Priority colors
     val priorityColor = when (task.priority.lowercase()) {
         "high" -> Color(0xFFDC4545)
         "medium" -> Color(0xFFE49A27)
@@ -401,7 +433,6 @@ fun TaskItem(
         else -> TextGray
     }
 
-    // Task card
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
@@ -412,16 +443,17 @@ fun TaskItem(
             defaultElevation = 2.dp
         )
     ) {
+
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp)
         ) {
 
-            // Title and status
             Row(
                 verticalAlignment = Alignment.CenterVertically
             ) {
+
                 Checkbox(
                     checked = task.isCompleted,
                     onCheckedChange = {
@@ -435,6 +467,7 @@ fun TaskItem(
                 Column(
                     modifier = Modifier.weight(1f)
                 ) {
+
                     Text(
                         text = task.title,
                         style = MaterialTheme.typography.titleMedium,
@@ -464,11 +497,11 @@ fun TaskItem(
                     )
                 }
 
-                // Priority badge
                 Surface(
                     shape = RoundedCornerShape(8.dp),
                     color = priorityColor.copy(alpha = 0.12f)
                 ) {
+
                     Text(
                         text = task.priority,
                         modifier = Modifier.padding(
@@ -490,7 +523,6 @@ fun TaskItem(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Task details
             Text(
                 text = task.description,
                 style = MaterialTheme.typography.bodyMedium,
@@ -499,7 +531,6 @@ fun TaskItem(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Task deadline
             Text(
                 text = "Deadline: ${task.dueDate}",
                 style = MaterialTheme.typography.bodySmall,
@@ -509,12 +540,12 @@ fun TaskItem(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Task actions
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+
                 TextButton(
                     onClick = onEdit
                 ) {
@@ -552,30 +583,31 @@ fun TaskFormDialog(
     ) -> Unit
 ) {
 
-    // Form values
     var title by remember(task) {
         mutableStateOf(task?.title ?: "")
     }
+
     var description by remember(task) {
         mutableStateOf(task?.description ?: "")
     }
+
     var dueDate by remember(task) {
         mutableStateOf(task?.dueDate ?: "")
     }
+
     var priority by remember(task) {
         mutableStateOf(task?.priority ?: "Medium")
     }
+
     var errorMessage by remember {
         mutableStateOf("")
     }
 
-    // Main dialog
     AlertDialog(
         onDismissRequest = onDismiss,
         shape = RoundedCornerShape(20.dp),
         containerColor = Color.White,
 
-        // Dialog title
         title = {
             Text(
                 text = if (task == null) {
@@ -589,13 +621,11 @@ fun TaskFormDialog(
             )
         },
 
-        // Form fields
         text = {
             Column(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
 
-                // Task title
                 OutlinedTextField(
                     value = title,
                     onValueChange = {
@@ -612,7 +642,6 @@ fun TaskFormDialog(
                     shape = RoundedCornerShape(12.dp)
                 )
 
-                // Task details
                 OutlinedTextField(
                     value = description,
                     onValueChange = {
@@ -630,7 +659,6 @@ fun TaskFormDialog(
                     shape = RoundedCornerShape(12.dp)
                 )
 
-                // Task deadline
                 OutlinedTextField(
                     value = dueDate,
                     onValueChange = {
@@ -647,7 +675,6 @@ fun TaskFormDialog(
                     shape = RoundedCornerShape(12.dp)
                 )
 
-                // Priority label
                 Text(
                     text = "Select Priority",
                     style = MaterialTheme.typography.titleSmall,
@@ -655,11 +682,12 @@ fun TaskFormDialog(
                     color = NavyBlue
                 )
 
-                // Priority options
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
+
                     listOf("High", "Medium", "Low").forEach { priorityOption ->
+
                         FilterChip(
                             selected = priority == priorityOption,
                             onClick = {
@@ -677,8 +705,8 @@ fun TaskFormDialog(
                     }
                 }
 
-                // Validation error
                 if (errorMessage.isNotEmpty()) {
+
                     Text(
                         text = errorMessage,
                         color = MaterialTheme.colorScheme.error,
@@ -688,11 +716,12 @@ fun TaskFormDialog(
             }
         },
 
-        // Save task
         confirmButton = {
             Button(
                 onClick = {
+
                     when {
+
                         title.isBlank() -> {
                             errorMessage =
                                 "Please enter a task title."
@@ -718,6 +747,7 @@ fun TaskFormDialog(
                     containerColor = RoyalBlue
                 )
             ) {
+
                 Text(
                     text = "Save",
                     fontWeight = FontWeight.Bold,
@@ -726,7 +756,6 @@ fun TaskFormDialog(
             }
         },
 
-        // Cancel dialog
         dismissButton = {
             TextButton(
                 onClick = onDismiss
@@ -738,4 +767,59 @@ fun TaskFormDialog(
             }
         }
     )
+}
+
+// Android Studio Preview
+@Preview(
+    showBackground = true,
+    showSystemUi = true,
+    name = "Task Manager Preview"
+)
+@Composable
+fun TaskManagerScreenPreview() {
+
+    val previewTasks = listOf(
+
+        Task(
+            id = 1,
+            userId = "preview_user",
+            title = "Complete Mathematics Assignment",
+            description = "Solve all exercises from Chapter 5.",
+            dueDate = "2026-11-28",
+            priority = "High",
+            isCompleted = false
+        ),
+
+        Task(
+            id = 2,
+            userId = "preview_user",
+            title = "Read Kotlin Programming",
+            description = "Study Jetpack Compose fundamentals.",
+            dueDate = "2026-11-29",
+            priority = "Medium",
+            isCompleted = false
+        ),
+
+        Task(
+            id = 3,
+            userId = "preview_user",
+            title = "Prepare Project Report",
+            description = "Complete the FocusFlow documentation.",
+            dueDate = "2026-11-30",
+            priority = "Low",
+            isCompleted = true
+        )
+    )
+
+    MaterialTheme {
+
+        TaskManagerScreenContent(
+            tasks = previewTasks,
+            onBack = {},
+            onAddTask = { _, _, _, _ -> },
+            onUpdateTask = {},
+            onCompleteTask = {},
+            onDeleteTask = {}
+        )
+    }
 }

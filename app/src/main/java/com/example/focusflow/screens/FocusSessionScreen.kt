@@ -1,23 +1,9 @@
 package com.example.focusflow.screens
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Text
+import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -26,9 +12,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.focusflow.viewmodel.FocusSessionViewModel
+
+// Session history UI model
+private data class FocusSessionItem(
+    val durationMinutes: Int,
+    val status: String
+)
 
 // Focus session screen
 @Composable
@@ -42,6 +35,47 @@ fun FocusSessionScreen(
     val isRunning by viewModel.isRunning.collectAsState()
     val selectedMinutes by viewModel.selectedMinutes.collectAsState()
     val sessions by viewModel.sessions.collectAsState()
+
+    // Convert ViewModel sessions into UI data
+    val sessionItems = sessions.map {
+        FocusSessionItem(
+            durationMinutes = it.durationMinutes,
+            status = it.status
+        )
+    }
+
+    FocusSessionScreenContent(
+        remainingTime = remainingTime,
+        isRunning = isRunning,
+        selectedMinutes = selectedMinutes,
+        sessions = sessionItems,
+        onDurationChange = { viewModel.setDuration(it) },
+        onStartPause = {
+            if (isRunning) {
+                viewModel.pauseTimer()
+            } else {
+                viewModel.startTimer()
+            }
+        },
+        onReset = {
+            viewModel.resetTimer()
+        },
+        onBack = onBack
+    )
+}
+
+// Focus session UI
+@Composable
+private fun FocusSessionScreenContent(
+    remainingTime: Long,
+    isRunning: Boolean,
+    selectedMinutes: Int,
+    sessions: List<FocusSessionItem>,
+    onDurationChange: (Int) -> Unit,
+    onStartPause: () -> Unit,
+    onReset: () -> Unit,
+    onBack: () -> Unit
+) {
 
     // Calculate remaining time
     val minutes = (remainingTime / 60000L).toInt()
@@ -82,6 +116,7 @@ fun FocusSessionScreen(
                 containerColor = Color.White
             )
         ) {
+
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -118,7 +153,7 @@ fun FocusSessionScreen(
                 Slider(
                     value = selectedMinutes.toFloat(),
                     onValueChange = {
-                        viewModel.setDuration(it.toInt())
+                        onDurationChange(it.toInt())
                     },
                     valueRange = 1f..180f,
                     steps = 178,
@@ -133,15 +168,9 @@ fun FocusSessionScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
 
-                    // Start pause button
+                    // Start / Pause button
                     Button(
-                        onClick = {
-                            if (isRunning) {
-                                viewModel.pauseTimer()
-                            } else {
-                                viewModel.startTimer()
-                            }
-                        },
+                        onClick = onStartPause,
                         modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Color(0xFF514A9D)
@@ -152,11 +181,9 @@ fun FocusSessionScreen(
                         )
                     }
 
-                    // Reset timer button
+                    // Reset button
                     OutlinedButton(
-                        onClick = {
-                            viewModel.resetTimer()
-                        },
+                        onClick = onReset,
                         modifier = Modifier.weight(1f)
                     ) {
                         Text("Reset")
@@ -180,7 +207,6 @@ fun FocusSessionScreen(
         // Display session history
         if (sessions.isEmpty()) {
 
-            // Empty history message
             Text(
                 text = "No completed study sessions yet.",
                 color = Color.White
@@ -191,7 +217,6 @@ fun FocusSessionScreen(
             // Show recent sessions
             sessions.take(5).forEach { session ->
 
-                // Session details card
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -200,18 +225,17 @@ fun FocusSessionScreen(
                         containerColor = Color.White
                     )
                 ) {
+
                     Column(
                         modifier = Modifier.padding(12.dp)
                     ) {
 
-                        // Session duration
                         Text(
                             text = "${session.durationMinutes} minute study session",
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFF263D73)
                         )
 
-                        // Session completion status
                         Text(
                             text = session.status,
                             color = Color.Gray
@@ -231,10 +255,48 @@ fun FocusSessionScreen(
                 containerColor = Color.White
             )
         ) {
+
             Text(
                 text = "Back to Dashboard",
                 color = Color(0xFF263D73)
             )
         }
+    }
+}
+
+// Android Studio Preview
+@Preview(
+    showBackground = true,
+    showSystemUi = true,
+    name = "Focus Session Preview"
+)
+@Composable
+fun FocusSessionScreenPreview() {
+
+    MaterialTheme {
+
+        FocusSessionScreenContent(
+            remainingTime = 25 * 60 * 1000L,
+            isRunning = false,
+            selectedMinutes = 25,
+            sessions = listOf(
+                FocusSessionItem(
+                    durationMinutes = 25,
+                    status = "Completed"
+                ),
+                FocusSessionItem(
+                    durationMinutes = 30,
+                    status = "Completed"
+                ),
+                FocusSessionItem(
+                    durationMinutes = 15,
+                    status = "Completed"
+                )
+            ),
+            onDurationChange = {},
+            onStartPause = {},
+            onReset = {},
+            onBack = {}
+        )
     }
 }

@@ -21,6 +21,7 @@ import com.example.focusflow.repository.StudySessionRepository
 import com.example.focusflow.repository.TaskRepository
 import com.example.focusflow.screens.*
 import com.example.focusflow.viewmodel.AuthViewModel
+import com.example.focusflow.viewmodel.DashboardViewModel
 import com.example.focusflow.viewmodel.FocusSessionViewModel
 import com.example.focusflow.viewmodel.FocusSessionViewModelFactory
 import com.example.focusflow.viewmodel.TaskViewModel
@@ -28,72 +29,73 @@ import com.example.focusflow.viewmodel.TaskViewModelFactory
 import com.google.firebase.auth.FirebaseAuth
 
 
-// Controls app screen navigation
+// Controls app screen navigation.
 @Composable
 fun AppNavigation() {
 
-    // Navigation controller
+    // Navigation controller.
     val navController = rememberNavController()
 
-    // Authentication ViewModel
+    // Authentication ViewModel.
     val authViewModel: AuthViewModel = viewModel()
 
-    // App context
+    // App context.
     val context = LocalContext.current
 
-    // Application instance
+    // Application instance.
     val application = context.applicationContext as Application
 
-    // Creates local database
+    // Creates local database.
     val database = remember {
         TaskDatabase.getDatabase(context)
     }
 
-    // Creates task repository
+    // Creates task repository.
     val taskRepository = remember(database) {
         TaskRepository(database.taskDao())
     }
 
-    // Creates study session repository
+    // Creates study session repository.
     val studySessionRepository = remember(database) {
         StudySessionRepository(database.studySessionDao())
     }
 
-    // Creates notification channel
+    // Creates notification channel.
     LaunchedEffect(Unit) {
         NotificationHelper.createNotificationChannel(context)
     }
 
-    // Navigates according to login status
+    // Navigates according to login status.
     val navigateAfterSplash: () -> Unit = {
-        if (authViewModel.isUserLoggedIn()) {
 
+        if (authViewModel.isUserLoggedIn()) {
             navController.navigate("home") {
                 popUpTo("splash") {
                     inclusive = true
                 }
+                launchSingleTop = true
             }
 
         } else {
-
             navController.navigate("login") {
                 popUpTo("splash") {
                     inclusive = true
                 }
+                launchSingleTop = true
             }
         }
     }
 
-    // Notification permission launcher
+    // Notification permission launcher.
     val notificationPermissionLauncher =
         rememberLauncherForActivityResult(
             contract = ActivityResultContracts.RequestPermission()
         ) {
-            // Continue even if permission is denied
+            // Continue even if permission is denied.
             navigateAfterSplash()
         }
 
-    // Sets app navigation routes
+    // Sets app navigation routes.
     NavHost(
         navController = navController,
         startDestination = "splash"
@@ -104,13 +106,11 @@ fun AppNavigation() {
 
             SplashScreen(
                 onSplashFinished = {
-
-                    // Requests notification permission after splash
+                    // Requests notification permission after splash.
                     if (
                         Build.VERSION.SDK_INT >=
                         Build.VERSION_CODES.TIRAMISU
                     ) {
-
                         val permissionGranted =
                             ContextCompat.checkSelfPermission(
                                 context,
@@ -118,18 +118,14 @@ fun AppNavigation() {
                             ) == PackageManager.PERMISSION_GRANTED
 
                         if (!permissionGranted) {
-
-                            // Requests notification permission
+                            // Requests notification permission.
                             notificationPermissionLauncher.launch(
                                 Manifest.permission.POST_NOTIFICATIONS
                             )
-
                         } else {
-
-                            // Permission already granted
+                            // Permission already granted.
                             navigateAfterSplash()
                         }
-
                     } else {
                         navigateAfterSplash()
                     }
@@ -146,6 +142,7 @@ fun AppNavigation() {
                         popUpTo("login") {
                             inclusive = true
                         }
+                        launchSingleTop = true
                     }
                 },
                 onRegisterClick = {
@@ -162,6 +159,7 @@ fun AppNavigation() {
                         popUpTo("register") {
                             inclusive = true
                         }
+                        launchSingleTop = true
                     }
                 },
                 onLoginClick = {
@@ -170,27 +168,47 @@ fun AppNavigation() {
             )
         }
 
-        // Home Screen
+        // Home / Dashboard Screen
         composable("home") {
+
+            // Gets the current logged-in user ID.
+            val userId = FirebaseAuth
+                .getInstance()
+                .currentUser
+                ?.uid
+                .orEmpty()
+
+            // Creates Dashboard ViewModel for the current user.
+            val dashboardViewModel: DashboardViewModel = viewModel(
+                factory = DashboardViewModel.Factory(
+                    taskRepository = taskRepository,
+                    studySessionRepository = studySessionRepository,
+                    userId = userId
+                )
+            )
+
+            //  Home Screen
             HomeScreen(
                 authViewModel = authViewModel,
+                dashboardViewModel = dashboardViewModel,
 
-                // Opens Task Manager
+                // Opens Task Manager.
                 onOpenTasks = {
                     navController.navigate("tasks")
                 },
 
-                // Opens Focus Session
+                // Opens Focus Session.
                 onFocusSessionClick = {
                     navController.navigate("focus")
                 },
 
-                // Handles user logout
+                // Handles user logout.
                 onLogout = {
                     navController.navigate("login") {
                         popUpTo("home") {
                             inclusive = true
                         }
+                        launchSingleTop = true
                     }
                 }
             )
@@ -199,54 +217,69 @@ fun AppNavigation() {
         // Task Manager Screen
         composable("tasks") {
 
-            // Gets current user ID
+            // Gets current user ID.
             val userId = FirebaseAuth
                 .getInstance()
                 .currentUser
                 ?.uid
                 .orEmpty()
 
-            // Creates Task ViewModel
-            val taskViewModel: TaskViewModel = viewModel(
-                factory = TaskViewModelFactory(
-                    taskRepository,
-                    userId
-                )
-            )
-            TaskManagerScreen(
-                taskViewModel = taskViewModel,
-
-                // Returns to previous screen
-                onBack = {
-                    navController.popBackStack()
+            // Redirects unauthenticated users.
+            LaunchedEffect(userId) {
+                if (userId.isBlank()) {
+                    navController.navigate("login") {
+                        popUpTo("tasks") {
+                            inclusive = true
+                        }
+                        launchSingleTop = true
+                    }
                 }
-            )
+            }
+
+            // Creates Task ViewModel.
+            if (userId.isNotBlank()) {
+                val taskViewModel: TaskViewModel = viewModel(
+                    factory = TaskViewModelFactory(
+                        repository = taskRepository,
+                        userId = userId
+                    )
+                )
+
+                // Displays Task Manager screen.
+                TaskManagerScreen(
+                    taskViewModel = taskViewModel,
+
+                    // Returns to Dashboard.
+                    onBack = {
+                        navController.popBackStack()
+                    }
+                )
+            }
         }
 
         // Focus Session Screen
         composable("focus") {
 
-            // Gets current logged-in user ID
+            // Gets current logged-in user ID.
             val userId = FirebaseAuth
                 .getInstance()
                 .currentUser
                 ?.uid
                 .orEmpty()
 
-            // Redirects unauthenticated users
+            // Redirects unauthenticated users.
             LaunchedEffect(userId) {
-
                 if (userId.isBlank()) {
-
                     navController.navigate("login") {
                         popUpTo("focus") {
                             inclusive = true
                         }
+                        launchSingleTop = true
                     }
                 }
             }
 
-            // Creates Focus Session ViewModel only for logged-in users
+            // Creates Focus Session ViewModel only for logged-in users.
             if (userId.isNotBlank()) {
                 val homeBackStackEntry = remember(navController) {
                     navController.getBackStackEntry("home")
@@ -260,11 +293,11 @@ fun AppNavigation() {
                     )
                 )
 
-                // Displays Focus Session screen
+                // Displays Focus Session screen.
                 FocusSessionScreen(
                     viewModel = focusViewModel,
 
-                    // Returns to Home screen
+                    // Returns to Dashboard.
                     onBack = {
                         navController.popBackStack()
                     }
